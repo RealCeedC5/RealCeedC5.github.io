@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Rose Bouquet · procedural point-cloud sculpture</title>
+<meta name="description" content="ช่อกุหลาบแดงในกระดาษขาว สร้างด้วยโค้ดล้วนๆ: ทุกกลีบ ใบ รอยพับกระดาษ และโบว์ มาจากสมการ ราว 7.5 ล้านจุด">
+<meta name="theme-color" content="#000000">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Rose Bouquet · procedural point-cloud sculpture">
+<meta property="og:description" content="21 red roses in white paper, built entirely from code: every petal, fold and ribbon loop is a parametric sheet of points.">
+<meta property="og:image" content="media/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23000'/%3E%3Ccircle cx='32' cy='30' r='14' fill='%23c8102e'/%3E%3Ccircle cx='32' cy='30' r='7' fill='%238a0a1e'/%3E%3Cpath d='M32 44v14' stroke='%232f6b2f' stroke-width='4'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600&family=IBM+Plex+Sans+Thai:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #000;
+    --ink: #e8e6e3;
+    --muted: #8b8f96;
+    --line: #1c1c1f;
+    --rose: #d0213a;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); }
+  body {
+    font-family: "IBM Plex Sans Thai", "IBM Plex Sans", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  main {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: max(16px, env(safe-area-inset-top)) 16px 64px;
+  }
+  .stage {
+    position: relative;
+    width: min(100%, 540px, calc((100svh - 32px) * 9 / 16));
+    aspect-ratio: 9 / 16;
+    background: #000;
+    border-radius: 14px;
+    overflow: hidden;
+    box-shadow: 0 0 0 1px var(--line), 0 30px 80px -30px rgba(208, 33, 58, 0.35);
+  }
+  .stage video { width: 100%; height: 100%; display: block; object-fit: cover; cursor: pointer; }
+  .stage .hint {
+    position: absolute; right: 12px; bottom: 12px;
+    font: 500 12px/1 "JetBrains Mono", ui-monospace, monospace;
+    color: #fff; background: rgba(0, 0, 0, 0.55);
+    padding: 7px 9px; border-radius: 8px; opacity: 0; transition: opacity .25s;
+    pointer-events: none;
+  }
+  .stage.paused .hint { opacity: 1; }
+  .intro { width: min(100%, 640px); margin-top: 40px; }
+  h1 {
+    font-family: "Chakra Petch", sans-serif; font-weight: 600;
+    font-size: clamp(28px, 6vw, 40px); letter-spacing: 0.01em; margin: 0 0 8px;
+  }
+  h1 span { color: var(--rose); }
+  .lede { color: #c9c6c2; font-size: 17px; line-height: 1.65; margin: 0 0 22px; }
+  .facts {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px;
+    background: var(--line); border: 1px solid var(--line); border-radius: 12px; overflow: hidden;
+    margin: 0 0 28px;
+  }
+  .facts div { background: #070707; padding: 14px 14px 12px; }
+  .facts b { display: block; font: 500 20px/1.2 "JetBrains Mono", monospace; color: #fff; }
+  .facts small { color: var(--muted); font-size: 13px; }
+  .stills { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 0 0 12px; }
+  .stills a {
+    display: block; border-radius: 10px; overflow: hidden;
+    border: 1px solid var(--line); background: #000;
+  }
+  .stills img { width: 100%; display: block; aspect-ratio: 4 / 5; object-fit: cover; transition: transform .4s; }
+  .stills a:hover img { transform: scale(1.03); }
+  .caption { color: var(--muted); font-size: 13px; margin: 0 0 32px; }
+  .links { display: flex; flex-wrap: wrap; gap: 10px; }
+  .links a {
+    font: 500 14px/1 "JetBrains Mono", monospace; color: var(--ink); text-decoration: none;
+    border: 1px solid #2a2a2e; border-radius: 10px; padding: 12px 14px;
+    transition: border-color .2s, color .2s;
+  }
+  .links a:hover { border-color: var(--rose); color: #fff; }
+  pre {
+    margin: 28px 0 0; padding: 14px 16px; background: #0a0a0b; border: 1px solid var(--line);
+    border-radius: 10px; overflow-x: auto; font: 13px/1.6 "JetBrains Mono", monospace; color: #cfcfcf;
+  }
+  pre .c { color: #6a9955; }
+  footer { color: #55585e; font-size: 12px; margin-top: 40px; text-align: center; }
+  @media (max-width: 520px) { .facts { grid-template-columns: 1fr 1fr 1fr; } .facts b { font-size: 17px; } }
+  @media (prefers-reduced-motion: reduce) { .stills img { transition: none; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="stage" id="stage">
+    <video id="clip" src="media/rose_bouquet_clip.mp4" poster="media/poster.jpg"
+           autoplay muted loop playsinline preload="auto"
+           aria-label="ช่อกุหลาบแดงในกระดาษขาวค่อยๆ ก่อตัวขึ้น พร้อมโค้ดที่สร้างมันพิมพ์อยู่ด้านล่าง"></video>
+    <span class="hint">แตะเพื่อเล่น</span>
+  </div>
+
+  <section class="intro">
+    <h1>Rose <span>Bouquet</span></h1>
+    <p class="lede">
+      ช่อกุหลาบแดงในกระดาษห่อสีขาว ที่ไม่มีรูปภาพสักรูป ทุกกลีบ ใบ รอยพับของกระดาษ
+      และห่วงโบว์ สร้างจากสมการเป็นแผ่นจุดในสามมิติ แล้วเรนเดอร์ด้วยแสงเงา
+      ก่อนตัดเป็นบล็อกสีที่มีชื่อวัสดุเขียนทับ ส่วนโค้ดที่พิมพ์อยู่ในคลิป คือโค้ดจริงที่สร้างแต่ละส่วนในจังหวะนั้น
+    </p>
+
+    <div class="facts">
+      <div><b>21 + 8</b><small>กุหลาบบาน + ดอกตูม</small></div>
+      <div><b>~7.5M</b><small>จุดในฉาก</small></div>
+      <div><b>0</b><small>รูปภาพหรือ texture</small></div>
+    </div>
+
+    <div class="stills">
+      <a href="media/bouquet_ref.png" target="_blank" rel="noopener">
+        <img src="media/bouquet_ref.webp" alt="ช่อกุหลาบแดงแบบบล็อกสีมีตัวหนังสือ rose และ paper เขียนทับ" loading="lazy">
+      </a>
+      <a href="media/bouquet_smooth.png" target="_blank" rel="noopener">
+        <img src="media/bouquet_smooth.webp" alt="ช่อกุหลาบแดงเดียวกันแบบภาพเรียบ เห็นกลีบซ้อนเป็นเกลียว" loading="lazy">
+      </a>
+    </div>
+    <p class="caption">ฉากเดียวกันสองแบบ: บล็อกสี + คำ (ซ้าย) และภาพเรียบที่เห็นเกลียวกลีบชัด (ขวา) · แตะเพื่อดูขนาดเต็ม</p>
+
+    <div class="links">
+      <a href="https://github.com/RealCeedC5/RealCeedC5.github.io/blob/main/rose-bouquet/rose_bouquet.py" target="_blank" rel="noopener">rose_bouquet.py</a>
+      <a href="https://github.com/RealCeedC5/RealCeedC5.github.io/tree/main/rose-bouquet" target="_blank" rel="noopener">README</a>
+      <a href="media/rose_bouquet_clip.mp4" download>ดาวน์โหลดคลิป</a>
+    </div>
+
+<pre><span class="c"># สร้างเองบนเครื่อง (Python 3 + ffmpeg)</span>
+pip install numpy pillow
+python rose_bouquet.py --flowers red --paper white --clip</pre>
+  </section>
+
+  <footer>procedural point-cloud sculpture · numpy + a tiny C splatter</footer>
+</main>
+<script>
+  // Tap to pause/resume; show a hint whenever autoplay is blocked or the clip is paused.
+  const v = document.getElementById("clip");
+  const stage = document.getElementById("stage");
+  const sync = () => stage.classList.toggle("paused", v.paused);
+  v.addEventListener("click", () => { v.paused ? v.play() : v.pause(); });
+  v.addEventListener("play", sync);
+  v.addEventListener("pause", sync);
+  v.play().catch(sync);
+</script>
+</body>
+</html>
